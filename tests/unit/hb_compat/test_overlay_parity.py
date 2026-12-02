@@ -1,5 +1,6 @@
 """Overlay (sys.modules shim) parity: upstream module paths, _candles, network API."""
 
+import asyncio
 import sys
 import types
 from enum import Enum
@@ -7,6 +8,7 @@ from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pandas as pd
+import pytest
 
 import candles_feed.hb_compat as hb_compat
 from candles_feed.hb_compat import _network_status
@@ -137,6 +139,65 @@ async def test_network_api_is_awaitable():
 
 async def _async_none(*_args, **_kwargs) -> None:
     return None
+
+
+def test_nan_numpy_float32_optional_fields_default_to_zero():
+    row = np.array(
+        [1_700_000_000, 1, 2, 0.5, 1.5, 10, np.nan, np.nan, np.nan, np.nan], dtype=np.float32
+    )
+    feed = _adapter()
+    feed._candles.append(row)
+    candle = feed._feed.get_candles()[0]
+    assert candle.n_trades == 0
+    assert candle.quote_asset_volume == 0.0
+    assert candle.taker_buy_base_volume == 0.0
+
+
+def test_extend_is_atomic_when_a_row_is_invalid():
+    feed = _adapter()
+    rows = [list(r) for r in _frame(3).values]
+    rows[2] = rows[2][:5]  # malformed row
+    with pytest.raises(ValueError):
+        feed._candles.extend(rows)
+    assert len(feed._candles) == 0
+
+
+def test_candles_base_wildcard_exports_network_status():
+    ns: dict = {}
+    exec("from candles_feed.hb_compat.candles_base import *", ns)  # noqa: S102
+    assert {"CandlesBase", "CandlesBaseAdapter", "NetworkStatus"} <= set(ns)
+
+
+async def test_stop_network_cancels_pending_scheduled_start():
+    feed = _adapter()
+    feed._feed.start = MagicMock(side_effect=_async_none)
+    feed._feed.stop = MagicMock(side_effect=_async_none)
+    feed.start()
+    task = feed._start_task
+    await feed.stop_network()
+    await asyncio.wait([task])
+    assert task.cancelled()
+    feed._feed.start.assert_not_called()
+    feed._feed.stop.assert_called_once()
+    assert feed._start_task is None
+
+
+async def test_overlapping_network_calls_are_serialized():
+    feed = _adapter()
+    events: list[str] = []
+
+    async def slow_start(*_a, **_k):
+        events.append("start_begin")
+        await asyncio.sleep(0.01)
+        events.append("start_end")
+
+    async def stop(*_a, **_k):
+        events.append("stop")
+
+    feed._feed.start = slow_start
+    feed._feed.stop = stop
+    await asyncio.gather(feed.start_network(), feed.stop_network())
+    assert events == ["start_begin", "start_end", "stop"]
 
 
 async def test_check_network_reflects_feed_state():

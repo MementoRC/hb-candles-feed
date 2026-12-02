@@ -50,14 +50,14 @@ def _to_compat_frame(df: pd.DataFrame) -> pd.DataFrame:
 
 def _safe_float(value: float | int | str | None, default: float = 0.0) -> float:
     """Convert value to float, returning default for NaN/None."""
-    if value is None or (isinstance(value, float) and pd.isna(value)):
+    if value is None or (isinstance(value, float | np.floating) and np.isnan(value)):
         return default
     return float(value)
 
 
 def _safe_int(value: float | int | str | None, default: int = 0) -> int:
-    """Convert value to int, returning default for NaN/None."""
-    if value is None or (isinstance(value, float) and pd.isna(value)):
+    """Convert value to int, returning default for NaN/None (incl. NumPy floats)."""
+    if value is None or (isinstance(value, float | np.floating) and np.isnan(value)):
         return default
     return int(value)
 
@@ -111,6 +111,9 @@ class _CandlesProxy:
     Rows are 10-value sequences in ``COLUMNS`` order. Writes go straight through to the
     feed's real store (``CandlesFeed.add_candle`` / ``clear_candles``), so ``candles_df``
     reflects them immediately; appending beyond ``maxlen`` drops the oldest candle.
+
+    The proxy is write-through for ``clear`` / ``append`` / ``extend`` only. Rows returned
+    by iteration or indexing are snapshots: mutating them does not change the feed.
     """
 
     def __init__(self, feed: CandlesFeed):
@@ -130,9 +133,13 @@ class _CandlesProxy:
         self._feed.add_candle(_candle_from_row(row))
 
     def extend(self, rows: Iterable[Sequence[float] | np.ndarray]) -> None:
-        """Append several 10-value rows in order."""
-        for row in rows:
-            self.append(row)
+        """Append several 10-value rows in order.
+
+        All rows are converted first, so an invalid row raises before anything is stored.
+        """
+        candles = [_candle_from_row(row) for row in rows]
+        for candle in candles:
+            self._feed.add_candle(candle)
 
     def __len__(self) -> int:
         return len(self._feed.get_candles())
@@ -204,6 +211,7 @@ class CandlesBaseAdapter:
         self._start_task: asyncio.Task | None = None
         self._stop_task: asyncio.Task | None = None
         self._last_task_error: BaseException | None = None
+        self._lifecycle_lock = asyncio.Lock()
 
     # --- Properties delegating to CandlesFeed ---
 
@@ -248,17 +256,31 @@ class CandlesBaseAdapter:
     # --- Async lifecycle (upstream CandlesBase network API) ---
 
     async def start_network(self) -> None:
-        """Start the feed's network/stream (awaitable counterpart of ``start()``)."""
-        await self._feed.start()
+        """Start the feed's network/stream (awaitable counterpart of ``start()``).
+
+        Serialized with ``stop_network`` so overlapping calls run one at a time in
+        call order and a stop cannot interleave with a start.
+        """
+        async with self._lifecycle_lock:
+            await self._feed.start()
 
     async def stop_network(self) -> None:
-        """Stop the feed's network/stream (awaitable counterpart of ``stop()``)."""
-        await self._feed.stop()
+        """Stop the feed's network/stream (awaitable counterpart of ``stop()``).
+
+        Cancels a still-pending scheduled ``start()`` so it cannot restart the feed
+        afterwards, then stops the feed (serialized with ``start_network``).
+        """
+        if self._start_task is not None and not self._start_task.done():
+            self._start_task.cancel()
+        self._start_task = None
+        async with self._lifecycle_lock:
+            await self._feed.stop()
 
     async def check_network(self) -> Enum:
         """Return ``NetworkStatus.CONNECTED`` while the feed is running, else ``NOT_CONNECTED``.
 
-        A cheap local check (no network round trip). ``NetworkStatus`` is hummingbot's
+        Deliberately a cheap local liveness check (no network I/O in the shim); data
+        readiness is reported separately through ``ready``. ``NetworkStatus`` is hummingbot's
         enum when installed, otherwise a local fallback with the same members.
         """
         status = get_network_status()

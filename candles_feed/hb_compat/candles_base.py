@@ -10,7 +10,8 @@ from enum import Enum
 from candles_feed.hb_compat._network_status import get_network_status
 from candles_feed.hb_compat.adapter import CandlesBase, CandlesBaseAdapter
 
-__all__ = ["CandlesBase", "CandlesBaseAdapter"]  # NetworkStatus is lazy, via __getattr__
+# NetworkStatus is resolved lazily via module __getattr__ (no static hummingbot import).
+__all__ = ["CandlesBase", "CandlesBaseAdapter", "NetworkStatus"]  # noqa: F822
 
 
 def __getattr__(name: str) -> type[Enum]:
