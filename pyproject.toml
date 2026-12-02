@@ -24,20 +24,16 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    # aioresponses 0.7.8 lacks the stream_writer kwarg required by aiohttp>=3.12
-    # (ABI break in integration-test mocks). Keep <3.12 in sync with the
-    # [tool.pixi.dependencies] pin until aioresponses ships a fix.
-    # Upstream: https://github.com/pnuckowski/aioresponses/issues/289
-    "aiohttp>=3.8.0,<3.12",
+    "aiohttp>=3.8.0",
     "ccxt",
     # ADR 0001 Group D (issue #78): canonical structured-logging sub-package,
     # replacing the bespoke StructuredLogger/MonitoringManager/JSONFormatter
     # stack in candles_feed/core/monitoring.py. Git-pinned (not a published
     # wheel), following the hb-event-bus precedent (Group D Target 1).
     "hb-logger @ git+https://github.com/MementoRC/hb-logger.git@v0.2.0",
-    # v0.4.1 (signed tag). Same tag hb-web-assistant pins, so the `test-hb` env
+    # v0.5.0 (signed tag). Same tag hb-web-assistant pins, so the `test-hb` env
     # resolves one hb-rate-limit instead of two conflicting git refs.
-    "hb-rate-limit @ git+https://github.com/MementoRC/hb-rate-limit.git@v0.4.1",
+    "hb-rate-limit @ git+https://github.com/MementoRC/hb-rate-limit.git@v0.5.0",  # spec range >=0.5.0,<0.6
     "numpy>=1.20.0",
     "pandas>=1.0.0",
     "pydantic>=2",
@@ -92,10 +88,7 @@ ccxt-py = "*"
 numpy = ">=1.20.0"
 pandas = ">=1.0.0"
 pydantic = ">=2"
-# aioresponses 0.7.8 is incompatible with aiohttp>=3.12 (stream_writer ABI break).
-# Pin aiohttp below 3.12 until aioresponses releases a compatible version.
-# Upstream issue: https://github.com/pnuckowski/aioresponses/issues/289
-aiohttp = ">=3.8.0,<3.12"
+aiohttp = ">=3.8.0"
 
 # Conda-first gate (scripts/check_conda_first.py): PyPI name -> conda-forge name,
 # only where the two differ beyond case and "-"/"_".
@@ -114,9 +107,11 @@ format = "ruff format candles_feed tests"
 format-check = "ruff format --check candles_feed tests"
 typecheck = "mypy candles_feed"
 type-check = "mypy candles_feed"
-security = "bandit -c pyproject.toml -r candles_feed/"
 lint-cython = "cython-lint candles_feed"
-quality = { depends-on = ["check-conda-first", "lint", "format-check", "typecheck"] }
+lint-boundaries = "lint-imports"
+bandit-security = "bandit -c pyproject.toml -r candles_feed --severity-level medium --confidence-level medium"
+safety-check = "pip-audit --skip-editable"
+quality = { depends-on = ["check-conda-first", "lint", "format-check", "typecheck", "lint-boundaries", "bandit-security"] }
 # live tests excluded — they hit real exchange APIs and fail under geo-restrictions
 # slow tests excluded — probabilistic timing-sensitive tests unsuitable for default check
 test-no-live = "pytest tests -m 'not live and not slow'"
@@ -142,7 +137,6 @@ mkdocstrings = ">=0.18.0"
 pymdown-extensions = ">=8.0.0"
 
 [tool.pixi.feature.dev.dependencies]
-aioresponses = ">=0.7.0"
 pre-commit = ">=2.15.0"
 pytest = ">=7.0.0,<9.1"
 pytest-aiohttp = ">=1.1.0"
@@ -155,6 +149,7 @@ pytest-benchmark = ">=4.0.0"
 pyupgrade = "*"
 ruff = "=0.17.2"
 mypy = ">=1.5.1"
+import-linter = ">=2.0"
 cython-lint = ">=0.19.0"
 # Prometheus metrics (conda package name uses underscore)
 prometheus_client = ">=0.17.0"
@@ -163,23 +158,27 @@ redis-py = ">=4.5.0"
 websockets = ">=11.0.0"
 # Load testing dependencies
 locust = ">=2.20.0"
+bandit = ">=1.8.0"
+pip-audit = "*"
+filelock = "*"
 
 [tool.pixi.feature.ci.dependencies]
 ruff = "=0.17.2"
 mypy = ">=1.5.1"
+import-linter = ">=2.0"
 pytest = ">=7.0.0,<9.1"
 pytest-cov = ">=4.1.0"
 bandit = ">=1.8.0"
+pip-audit = "*"
+filelock = "*"
 pre-commit = ">=2.15.0"
 types-setuptools = "*"
 
 [tool.pixi.feature.quality-extended.dependencies]
 bandit = ">=1.8.0"
 pip-audit = "*"
-
-[tool.pixi.feature.quality-extended.tasks]
-security-scan = "bandit -c pyproject.toml -r candles_feed/"
-safety-check = "pip-audit"
+# pip-audit's cache imports filelock, but the conda-forge pip-audit package does not depend on it
+filelock = "*"
 
 [tool.pixi.feature.quality-ci.dependencies]
 python-build = "*"
@@ -210,7 +209,7 @@ test-parity = "pytest tests/unit/core/test_data_processor_parity.py -v"
 ujson = "*"
 
 [tool.pixi.feature.hb-web-assistant.pypi-dependencies]
-hb-web-assistant = { git = "https://github.com/MementoRC/hb-web-assistant.git", tag = "v0.1.1" }
+hb-web-assistant = { git = "https://github.com/MementoRC/hb-web-assistant.git", tag = "v0.1.2" }
 
 [tool.pixi.feature.hb-web-assistant.tasks]
 test-hb = "pytest tests/unit/hb_compat/test_throttler_bridge.py tests/unit/core/test_rate_limit_backoff.py tests/integration/test_rate_limit_backoff_integration.py tests/integration/test_compatibility.py -m 'not live and not slow'"
@@ -281,6 +280,16 @@ known-first-party = ["candles_feed"]
 [tool.ruff.lint.flake8-quotes]
 docstring-quotes = "double"
 
+[tool.importlinter]
+root_package = "candles_feed"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "candles_feed never imports hummingbot (ADR 0001)"
+type = "forbidden"
+source_modules = ["candles_feed"]
+forbidden_modules = ["hummingbot"]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
@@ -320,8 +329,7 @@ exclude = [
 ]
 
 [tool.bandit]
-exclude_dirs = ["tests"]
-skips = ["B101"]
+exclude_dirs = ["tests", ".pixi", ".worktrees"]
 
 # Hummingbot sub-package supersession metadata.
 # Declares which hummingbot module this sub-package replaces, enabling automated

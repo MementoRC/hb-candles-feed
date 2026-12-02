@@ -9,7 +9,7 @@ Usage in hummingbot fork:
     from candles_feed.hb_compat import CandlesFactory, CandlesConfig
 """
 
-from candles_feed.hb_compat.adapter import CandlesBaseAdapter
+from candles_feed.hb_compat.adapter import CandlesBase, CandlesBaseAdapter
 from candles_feed.hb_compat.data_types import (
     CandlesConfig,
     HistoricalCandlesConfig,
@@ -20,6 +20,7 @@ from candles_feed.hb_compat.factory import CandlesFactory
 from candles_feed.hb_compat.protocols import CandlesBaseProtocol
 
 __all__ = [
+    "CandlesBase",
     "CandlesBaseAdapter",
     "CandlesBaseProtocol",
     "CandlesConfig",

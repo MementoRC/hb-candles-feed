@@ -53,6 +53,9 @@ The main difference is the addition of the `exchange` parameter, which is requir
 | `CandlesBase.interval_to_seconds` | `CandlesBaseAdapter.interval_to_seconds` | Class-level plain `dict` (upstream uses `bidict`; `.inverse` is not available) |
 | `CandlesBase.columns` | `CandlesBaseAdapter.columns` | Class-level list, identical order |
 | `CandlesBase.ensure_timestamp_in_seconds` | `CandlesBaseAdapter.ensure_timestamp_in_seconds` | Static method; also `candles_feed.utils.time_utils.ensure_timestamp_in_seconds` |
+| `CandlesBase` | `hb_compat.CandlesBase` (alias of `CandlesBaseAdapter`) | Also importable from `hb_compat.candles_base`; `CandlesFactory` from `hb_compat.candles_factory` |
+| `CandlesBase._candles` | `CandlesBaseAdapter._candles` | Deque-like proxy (`clear`/`append`/`extend`/`len`/iter/index/`maxlen`) taking 10-value rows; writes go through to the feed |
+| `start_network` / `stop_network` / `check_network` | same names on `CandlesBaseAdapter` | Async; `check_network` returns `CONNECTED` while the feed is running, else `NOT_CONNECTED` |
 | `UnsupportedConnectorException` | `UnsupportedConnectorException` | Alias of `UnsupportedConnectorError`; importable from `hb_compat` and `hb_compat.factory`; upstream message |
 
 ### Data Format

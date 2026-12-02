@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.0](https://github.com/MementoRC/hb-candles-feed/compare/v3.2.1...v3.3.0) (2026-12-02)
+
+
+### Features
+
+* **hb_compat:** upstream parity for overlay sys.modules shim ([#208](https://github.com/MementoRC/hb-candles-feed/issues/208)) ([2d4e7f9](https://github.com/MementoRC/hb-candles-feed/commit/2d4e7f9c56a0014a6b05c731944aec88887892e6))
+
+## [3.2.1](https://github.com/MementoRC/hb-candles-feed/compare/v3.2.0...v3.2.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **coinbase:** working REST/WS candles + mock plugin; lift Coinbase integration skips ([#193](https://github.com/MementoRC/hb-candles-feed/issues/193)) ([abe3aa1](https://github.com/MementoRC/hb-candles-feed/commit/abe3aa18e4e87898d97d751e701921909ed9ad27))
+* **deps:** lift aiohttp&lt;3.12 cap and drop aioresponses ([#187](https://github.com/MementoRC/hb-candles-feed/issues/187)) ([282afae](https://github.com/MementoRC/hb-candles-feed/commit/282afae29355f84ae0bfc4060183bc9f7926360f))
+* **security:** bind local servers to loopback by default ([#191](https://github.com/MementoRC/hb-candles-feed/issues/191)) ([e81dcbc](https://github.com/MementoRC/hb-candles-feed/commit/e81dcbca4bfc4afb88d5af74631ed516ea3cd586))
+
+## [3.2.0](https://github.com/MementoRC/hb-candles-feed/compare/v3.1.0...v3.2.0) (2026-11-11)
+
+
+### Features
+
+* **ws:** reconnect backoff, REST catch-up and inactivity watchdog ([#180](https://github.com/MementoRC/hb-candles-feed/issues/180)) ([e30fc50](https://github.com/MementoRC/hb-candles-feed/commit/e30fc506988ae949a043c29b9fad79bc64bfc21d))
+
 ## [3.1.0](https://github.com/MementoRC/hb-candles-feed/compare/v3.0.0...v3.1.0) (2026-11-10)
 
 
