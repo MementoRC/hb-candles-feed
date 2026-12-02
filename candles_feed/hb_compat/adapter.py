@@ -7,6 +7,8 @@ and hb-candles-feed's native API. No hummingbot imports.
 import asyncio
 import copy
 import logging
+from collections.abc import Iterable, Iterator, Sequence
+from enum import Enum
 from typing import ClassVar
 
 import numpy as np
@@ -15,6 +17,7 @@ import pandas as pd
 from candles_feed.core.candle_data import CandleData
 from candles_feed.core.candles_feed import CandlesFeed
 from candles_feed.core.protocols import RestRateLimiterProtocol
+from candles_feed.hb_compat._network_status import get_network_status
 from candles_feed.hb_compat.data_types import HistoricalCandlesConfig
 from candles_feed.utils.time_utils import ensure_timestamp_in_seconds
 
@@ -73,6 +76,78 @@ _CANDLE_ATTRS = [
     "taker_buy_quote_volume",
 ]
 assert _CANDLE_ATTRS == COLUMNS, "COLUMNS and _CANDLE_ATTRS must match"
+
+
+def _candle_from_row(row: Sequence[float] | np.ndarray) -> CandleData:
+    """Build a CandleData from a 10-value row in ``COLUMNS`` order.
+
+    Optional values (columns 7-10) that are NaN/None default to 0.
+    """
+    if len(row) != len(COLUMNS):
+        raise ValueError(f"A candle row needs {len(COLUMNS)} values, got {len(row)}")
+    ts, o, h, lo, c, v, qav, nt, tbb, tbq = row
+    return CandleData(
+        timestamp_raw=int(ts),
+        open=float(o),
+        high=float(h),
+        low=float(lo),
+        close=float(c),
+        volume=float(v),
+        quote_asset_volume=_safe_float(qav),
+        n_trades=_safe_int(nt),
+        taker_buy_base_volume=_safe_float(tbb),
+        taker_buy_quote_volume=_safe_float(tbq),
+    )
+
+
+def _row_from_candle(candle: CandleData) -> np.ndarray:
+    """Return a candle as a 1-D float array in ``COLUMNS`` order."""
+    return np.array([getattr(candle, attr) for attr in _CANDLE_ATTRS], dtype=float)
+
+
+class _CandlesProxy:
+    """Deque-like view of a feed's candle store, mimicking upstream ``CandlesBase._candles``.
+
+    Rows are 10-value sequences in ``COLUMNS`` order. Writes go straight through to the
+    feed's real store (``CandlesFeed.add_candle`` / ``clear_candles``), so ``candles_df``
+    reflects them immediately; appending beyond ``maxlen`` drops the oldest candle.
+    """
+
+    def __init__(self, feed: CandlesFeed):
+        self._feed = feed
+
+    @property
+    def maxlen(self) -> int:
+        """Maximum number of stored candles."""
+        return self._feed.max_records
+
+    def clear(self) -> None:
+        """Remove all candles."""
+        self._feed.clear_candles()
+
+    def append(self, row: Sequence[float] | np.ndarray) -> None:
+        """Append one 10-value row."""
+        self._feed.add_candle(_candle_from_row(row))
+
+    def extend(self, rows: Iterable[Sequence[float] | np.ndarray]) -> None:
+        """Append several 10-value rows in order."""
+        for row in rows:
+            self.append(row)
+
+    def __len__(self) -> int:
+        return len(self._feed.get_candles())
+
+    def __iter__(self) -> Iterator[np.ndarray]:
+        return iter([_row_from_candle(c) for c in self._feed.get_candles()])
+
+    def __getitem__(self, index: int | slice) -> np.ndarray | list[np.ndarray]:
+        candles = self._feed.get_candles()
+        if isinstance(index, slice):
+            return [_row_from_candle(c) for c in candles[index]]
+        return _row_from_candle(candles[index])
+
+    def __bool__(self) -> bool:
+        return len(self) > 0
 
 
 class CandlesBaseAdapter:
@@ -161,6 +236,33 @@ class CandlesBaseAdapter:
     def interval_in_seconds(self) -> int:
         """Interval duration in seconds."""
         return self._feed.interval_in_seconds
+
+    @property
+    def _candles(self) -> _CandlesProxy:
+        """Deque-like proxy of the candle store (upstream ``CandlesBase._candles``).
+
+        Writes pass through to the feed, so ``candles_df`` reflects them immediately.
+        """
+        return _CandlesProxy(self._feed)
+
+    # --- Async lifecycle (upstream CandlesBase network API) ---
+
+    async def start_network(self) -> None:
+        """Start the feed's network/stream (awaitable counterpart of ``start()``)."""
+        await self._feed.start()
+
+    async def stop_network(self) -> None:
+        """Stop the feed's network/stream (awaitable counterpart of ``stop()``)."""
+        await self._feed.stop()
+
+    async def check_network(self) -> Enum:
+        """Return ``NetworkStatus.CONNECTED`` while the feed is running, else ``NOT_CONNECTED``.
+
+        A cheap local check (no network round trip). ``NetworkStatus`` is hummingbot's
+        enum when installed, otherwise a local fallback with the same members.
+        """
+        status = get_network_status()
+        return status.CONNECTED if self._feed._active else status.NOT_CONNECTED  # type: ignore[attr-defined]
 
     # --- Sync lifecycle (bridge to async) ---
 
@@ -320,3 +422,7 @@ class CandlesBaseAdapter:
             [[getattr(c, attr) for attr in _CANDLE_ATTRS] for c in candles],
             dtype=float,
         )
+
+
+# Upstream class name (hummingbot.data_feed.candles_feed.candles_base.CandlesBase).
+CandlesBase = CandlesBaseAdapter
