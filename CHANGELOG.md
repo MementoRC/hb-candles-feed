@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.0](https://github.com/MementoRC/hb-candles-feed/compare/v3.2.1...v3.3.0) (2026-12-02)
+
+
+### Features
+
+* **hb_compat:** upstream parity for overlay sys.modules shim ([#208](https://github.com/MementoRC/hb-candles-feed/issues/208)) ([2d4e7f9](https://github.com/MementoRC/hb-candles-feed/commit/2d4e7f9c56a0014a6b05c731944aec88887892e6))
+
 ## [3.2.1](https://github.com/MementoRC/hb-candles-feed/compare/v3.2.0...v3.2.1) (2026-11-29)
 
 
