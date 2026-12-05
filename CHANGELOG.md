@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.1](https://github.com/MementoRC/hb-candles-feed/compare/v3.3.0...v3.3.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **ci:** harden promoted-release tagging per review ([8d00c99](https://github.com/MementoRC/hb-candles-feed/commit/8d00c990d6aaed0f0d96c0a9a30b247646036cac))
+* **ci:** harden the main-only release tagging step ([#213](https://github.com/MementoRC/hb-candles-feed/issues/213)) ([a30e676](https://github.com/MementoRC/hb-candles-feed/commit/a30e676986ce8d970e24311dc5c5fb8b06e90c6b))
+* **ci:** match release PR title by suffix when relabelling ([aff7b64](https://github.com/MementoRC/hb-candles-feed/commit/aff7b64e315a31e094f0b229fccf3ca1112f20e0))
+* **ci:** tag releases on main via gh release create ([4b81169](https://github.com/MementoRC/hb-candles-feed/commit/4b811698fac388febf0b684cc82b6ed1933f768c))
+* **ci:** tag releases on main via gh release create ([59456d6](https://github.com/MementoRC/hb-candles-feed/commit/59456d676a4fa8a1d125bceb6926625e54b15ef8))
+* **ci:** tag the development parent of the promotion merge ([#214](https://github.com/MementoRC/hb-candles-feed/issues/214)) ([4f872df](https://github.com/MementoRC/hb-candles-feed/commit/4f872df0a955431ab7c13e9b0546cc1a37594208))
+
 ## [3.3.0](https://github.com/MementoRC/hb-candles-feed/compare/v3.2.1...v3.3.0) (2026-12-02)
 
 
